@@ -23,8 +23,45 @@
           overlays = [ precommit.overlays.rust ];
         };
 
+      # The one Rust version, read from the `FROM rust:` line in the Dockerfile.
+      #
+      # The release binary is compiled by the toolchain baked into that image,
+      # so the image decides the version whether we like it or not; taking the
+      # version from it means the dev shell and the lint hooks cannot disagree
+      # with what actually ships, and Renovate's stock dockerfile manager is the
+      # only thing that ever has to bump it.
+      #
+      # Deliberately no rust-toolchain.toml: rustup resolves a `channel` to a
+      # toolchain named after it, and the official image installs its toolchain
+      # as `<version>-<triple>`, never `stable-<triple>`. A channel of "stable"
+      # therefore downloads a second toolchain on every build - 8 components
+      # unpacked under QEMU on linux/arm/v7 - however closely the versions
+      # match. With no toolchain file, cargo uses the image's own copy.
+      rustVersion =
+        let
+          lines = nixpkgs.lib.splitString "\n" (builtins.readFile ./Dockerfile);
+          fromLine = nixpkgs.lib.findFirst (l: nixpkgs.lib.hasPrefix "FROM rust:" l) null lines;
+          matched =
+            if fromLine == null then
+              null
+            else
+              builtins.match "FROM rust:([0-9]+\\.[0-9]+\\.[0-9]+)-[a-z]+@sha256:[0-9a-f]+ AS builder" fromLine;
+        in
+        if matched == null then
+          throw "flake.nix: no `FROM rust:<version>-<suite>@sha256:<digest> AS builder` line in ./Dockerfile to read the Rust version from"
+        else
+          builtins.head matched;
+
       # The one Rust toolchain: the dev shell and the lint hooks.
-      rustToolchainFor = system: (pkgsFor system).rust-bin.fromRustupToolchainFile ./rust-toolchain.toml;
+      rustToolchainFor =
+        system:
+        (pkgsFor system).rust-bin.stable.${rustVersion}.default.override {
+          extensions = [
+            "llvm-tools-preview"
+            "rust-analyzer"
+            "rust-src"
+          ];
+        };
     in
     {
       ##########################################################################
