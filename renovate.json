@@ -36,6 +36,12 @@
       "matchDatasources": ["docker"],
       "matchPackageNames": ["/^ghcr\\.io/sdr-enthusiasts/.*$/"],
       "enabled": false
+    },
+    {
+      "description": "The rust image decides the Rust version for the release binary, the dev shell and the lint hooks (see flake.nix), so do not sit on it for up to a month.",
+      "matchManagers": ["dockerfile"],
+      "matchPackageNames": ["rust"],
+      "schedule": ["at any time"]
     }
   ]
 }
