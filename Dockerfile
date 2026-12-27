@@ -6,6 +6,16 @@ RUN set -x && \
     apt-get install -y --no-install-recommends libzmq3-dev
 COPY . .
 
+# Fetch git dependencies with the system `git` rather than the libgit2 built
+# into cargo. On linux/arm/v7 (built here under QEMU) libgit2 is a 32-bit build
+# without large-file support, so readdir() over a directory whose inodes exceed
+# 2^32 - which is what the builder's overlayfs hands out on some hosts - fails
+# with EOVERFLOW. cargo surfaces that as the rev simply not existing:
+#   revspec 'dec75ad07d1a0fd20a7d1a606915a7b5ea40154d' not found
+# even though it is the head of the dependency's default branch. Debian's git is
+# built with LFS and enumerates those directories correctly.
+ENV CARGO_NET_GIT_FETCH_WITH_CLI=true
+
 RUN cargo build --release
 
 FROM ghcr.io/sdr-enthusiasts/docker-baseimage:base
