@@ -6,17 +6,29 @@ RUN set -x && \
     apt-get install -y --no-install-recommends libzmq3-dev
 COPY . .
 
-# Fetch git dependencies with the system `git` rather than the libgit2 built
-# into cargo. On linux/arm/v7 (built here under QEMU) libgit2 is a 32-bit build
-# without large-file support, so readdir() over a directory whose inodes exceed
-# 2^32 - which is what the builder's overlayfs hands out on some hosts - fails
-# with EOVERFLOW. cargo surfaces that as the rev simply not existing:
+# Keep cargo's git database on a tmpfs.
+#
+# On linux/arm/v7, built here under QEMU, the libgit2 inside cargo is a 32-bit
+# build without large-file support, so readdir() on a directory whose inode
+# numbers exceed 2^32 fails with EOVERFLOW ("Value too large for defined data
+# type"). The builder's overlayfs passes the backing filesystem's 64-bit inodes
+# straight through, so on an affected host libgit2 cannot enumerate
+# objects/pack while resolving the acars_vdlm2_parser rev and reports
 #   revspec 'dec75ad07d1a0fd20a7d1a606915a7b5ea40154d' not found
-# even though it is the head of the dependency's default branch. Debian's git is
-# built with LFS and enumerates those directories correctly.
-ENV CARGO_NET_GIT_FETCH_WITH_CLI=true
-
-RUN cargo build --release
+# even though that is the head of the dependency's default branch, and the
+# amd64 and arm64 builds of the same commit resolve it. rustup hits the same
+# thing in the same builds: the runs that fail carry eight "could not delete
+# temp directory (os error 75)" warnings, the ones that pass carry none.
+#
+# tmpfs allocates inode numbers from the kernel's get_next_ino() counter, which
+# is 32 bits wide and therefore cannot produce a value readdir() must reject.
+# The database holds one small repository and is only wanted for this build, so
+# it costs little memory and nothing is lost when the mount goes away.
+#
+# CARGO_NET_GIT_FETCH_WITH_CLI does not help: it replaces the network fetch,
+# while the failure is in the revision lookup that follows it.
+RUN --mount=type=tmpfs,target=/usr/local/cargo/git \
+    cargo build --release
 
 FROM ghcr.io/sdr-enthusiasts/docker-baseimage:base
 
