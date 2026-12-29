@@ -1,4 +1,4 @@
-FROM rust:1.101.0-trixie@sha256:a5d76ab59567419a8985e44499adc7609f2d6229a004d02b300d9d9947d76fc2 AS builder
+FROM rust:1.101.0-trixie@sha256:5acc77a1b13f4770295cabb9bec92ad15fea1f773af2e468a26af954b2fb31be AS builder
 WORKDIR /tmp/acars_router
 # hadolint ignore=DL3008,DL3003,SC1091
 RUN set -x && \
