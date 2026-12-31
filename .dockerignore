@@ -9,3 +9,18 @@ target
 source-stubs
 .pre-commit-config.yaml
 .envrc
+
+# Nix dev shell, direnv and local tooling
+flake.nix
+flake.lock
+.dictionary.txt
+renovate.json
+
+# Documentation and licensing
+*.md
+*.MD
+LICENSE
+
+# The retired Python implementation. The image is built from the Rust
+# workspace (Cargo.toml, rust/) and rootfs/ only.
+acars_router/
